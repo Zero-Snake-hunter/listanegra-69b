@@ -209,7 +209,9 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;
 <script>
 const SAT_PAGE="https://www.gob.mx/sat/acciones-y-programas/notificacion-a-contribuyentes-con-operaciones-presuntamente-inexistentes-y-listados-definitivos-333336";
 const CONTADOR_API="https://in-contador.j-albavaladez.workers.dev";
-const LISTANEGRA_API="https://listanegra-api-production.up.railway.app";
+const LISTANEGRA_API="https://listanegra-api.onrender.com";
+// La API (Render gratis) duerme tras 15 min sin uso; si tarda, avisamos.
+function avisoDespertar(el){return setTimeout(function(){var t=el.querySelector(".loading");if(t){t.insertAdjacentHTML("beforeend",'<div style="font-size:12px;opacity:.7;margin-top:6px">Despertando el servidor, la primera consulta puede tardar hasta un minuto&hellip;</div>');}},4000);}
 let curRes=[],curTab=0,guideOpen=false;
 
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
@@ -327,8 +329,10 @@ async function buscar(){
   if(!rfc){statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">Ingresa el RFC del contribuyente a consultar.</div></div>';return;}
   resultsEl.innerHTML="";
   statusEl.innerHTML='<div class="loading"><span class="spin"></span>Consultando listado 69-B&hellip;</div>';
+  var aviso=avisoDespertar(statusEl);
   try{
     var r=await fetch(LISTANEGRA_API+"/buscar/"+encodeURIComponent(rfc));
+    clearTimeout(aviso);
     var data=await r.json();
     await bumpCnt();
     if(!data.encontrado){
@@ -339,6 +343,7 @@ async function buscar(){
       curRes=data.registros;curTab=0;renderResults();
     }
   }catch(e){
+    clearTimeout(aviso);
     statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#10060;</span><div class="alert-text">Error al consultar. Intenta de nuevo.</div></div>';
   }
 }
@@ -356,9 +361,11 @@ async function buscarMasivo(){
   if(rfcs.length>500){bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">M\u00e1ximo 500 RFCs por consulta.</div></div>';return;}
   bulkResults.innerHTML="";
   bulkStatus.innerHTML='<div class="loading"><span class="spin"></span>Consultando '+rfcs.length+' RFCs&hellip;</div>';
+  var aviso=avisoDespertar(bulkStatus);
   try{
     var promises=rfcs.map(function(rfc){return fetch(LISTANEGRA_API+"/buscar/"+encodeURIComponent(rfc)).then(function(r){return r.json();});});
     var resultados=await Promise.all(promises);
+    clearTimeout(aviso);
     await bumpCnt();
     var found=[],clean=[];
     for(var i=0;i<resultados.length;i++){
@@ -372,6 +379,7 @@ async function buscarMasivo(){
     for(var i=0;i<clean.length;i++){rows+='<tr><td class="td-rfc">'+clean[i]+'</td><td class="td-clean">&#9989; Limpio</td><td class="td-nombre" colspan="2" style="color:rgba(130,180,150,.4)">No aparece en listado 69-B</td></tr>';}
     bulkResults.innerHTML='<div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>RFC</th><th>Estatus</th><th>Raz\u00f3n Social</th><th>Situaci\u00f3n</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }catch(e){
+    clearTimeout(aviso);
     bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#10060;</span><div class="alert-text">Error al consultar. Intenta de nuevo.</div></div>';
   }
 }
@@ -386,7 +394,7 @@ function exportarCSV(){
 function limpiarMasivo(){document.getElementById("bulkInput").value="";document.getElementById("bulkStatus").innerHTML="";document.getElementById("bulkResults").innerHTML="";window._bulkData=null;}
 
 // Auto-actualizar chips con datos de la API
-fetch("https://listanegra-api-production.up.railway.app/status").then(function(r){return r.json();}).then(function(d){
+fetch(LISTANEGRA_API+"/status").then(function(r){return r.json();}).then(function(d){
   if(d.total){document.getElementById("chip-total").innerHTML="&#128203; "+d.total.toLocaleString("es-MX")+" registros";}
   if(d.updated_at){var fecha=new Date(d.updated_at);var opts={day:"2-digit",month:"short",year:"numeric"};document.getElementById("chip-fecha").innerHTML="&#128197; Actualizado "+fecha.toLocaleDateString("es-MX",opts);}
 }).catch(function(){});
