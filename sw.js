@@ -1,4 +1,7 @@
-const CACHE = "listanegra-v1";
+// v2 (dic-2026): red primero y solo archivos propios. La v1 guardaba todo con
+// "caché primero", incluidas las respuestas de la API, y dejaba a los
+// visitantes con la página vieja (URL de Railway) y resultados viejos.
+const CACHE = "listanegra-v2";
 const ASSETS = ["/", "/index.html", "/manifest.json"];
 
 self.addEventListener("install", e => {
@@ -14,11 +17,16 @@ self.addEventListener("activate", e => {
   );
 });
 self.addEventListener("fetch", e => {
+  const url = new URL(e.request.url);
+  // API, contador, AdSense y demás dominios: directo a la red, sin caché.
+  if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
-      const clone = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, clone));
+    fetch(e.request).then(res => {
+      if (res.ok) {
+        const clone = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, clone));
+      }
       return res;
-    }).catch(() => cached))
+    }).catch(() => caches.match(e.request))
   );
 });
