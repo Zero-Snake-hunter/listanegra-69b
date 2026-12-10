@@ -1,7 +1,8 @@
 // v2 (dic-2026): red primero y solo archivos propios. La v1 guardaba todo con
 // "caché primero", incluidas las respuestas de la API, y dejaba a los
 // visitantes con la página vieja (URL de Railway) y resultados viejos.
-const CACHE = "listanegra-v2";
+// v3 (2026-12-10): index.html reintenta mientras la API de Render despierta.
+const CACHE = "listanegra-v3";
 const ASSETS = ["/", "/index.html", "/manifest.json"];
 
 self.addEventListener("install", e => {

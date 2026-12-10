@@ -211,7 +211,36 @@ const SAT_PAGE="https://www.gob.mx/sat/acciones-y-programas/notificacion-a-contr
 const CONTADOR_API="https://in-contador.j-albavaladez.workers.dev";
 const LISTANEGRA_API="https://listanegra-api.onrender.com";
 // La API (Render gratis) duerme tras 15 min sin uso; si tarda, avisamos.
-function avisoDespertar(el){return setTimeout(function(){var t=el.querySelector(".loading");if(t){t.insertAdjacentHTML("beforeend",'<div style="font-size:12px;opacity:.7;margin-top:6px">Despertando el servidor, la primera consulta puede tardar hasta un minuto&hellip;</div>');}},4000);}
+function avisoDespertar(el){return setTimeout(function(){var t=el.querySelector(".loading");if(t){t.insertAdjacentHTML("beforeend",'<div style="font-size:12px;opacity:.7;margin-top:6px">Despertando el servidor, la primera consulta puede tardar hasta dos minutos&hellip;</div>');}},4000);}
+// Consulta la API y reintenta mientras despierta (error de red, respuesta no 2xx o no JSON).
+// Cada intento espera hasta 30 s; reintenta cada 5 s hasta ~2 min en total.
+var API_MAX_MS=120000,API_PAUSA_MS=5000,API_INTENTO_MS=30000;
+function _esperar(ms){return new Promise(function(res){setTimeout(res,ms);});}
+async function consultarApi(ruta){
+  var inicio=Date.now(),ultimo=null;
+  while(Date.now()-inicio<API_MAX_MS){
+    var ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+    var corte=ctrl?setTimeout(function(){ctrl.abort();},API_INTENTO_MS):null;
+    try{
+      var r=await fetch(LISTANEGRA_API+ruta,ctrl?{signal:ctrl.signal}:{});
+      if(corte)clearTimeout(corte);
+      if(r.ok){return await r.json();}
+      if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){throw new Error("HTTP "+r.status);}
+      ultimo=new Error("HTTP "+r.status);
+    }catch(e){
+      if(corte)clearTimeout(corte);
+      if(e&&/^HTTP 4/.test(e.message)&&!/^HTTP (408|429)/.test(e.message))throw e;
+      ultimo=e;
+    }
+    await _esperar(API_PAUSA_MS);
+  }
+  var err=new Error("sin_respuesta");err.causa=ultimo;throw err;
+}
+function msgErrorApi(e){
+  return e&&e.message==="sin_respuesta"
+    ?"El servidor no respondió a tiempo. Intenta de nuevo en un minuto."
+    :"Error al consultar. Intenta de nuevo.";
+}
 let curRes=[],curTab=0,guideOpen=false;
 
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
@@ -259,8 +288,7 @@ function extractNum(oficio){
 var _oficioCache={};
 async function _fetchOficio(num){
   if(_oficioCache[num]) return _oficioCache[num];
-  var r=await fetch(LISTANEGRA_API+"/oficio/"+num);
-  var d=await r.json();
+  var d=await consultarApi("/oficio/"+num);
   _oficioCache[num]=d;
   return d;
 }
@@ -331,9 +359,8 @@ async function buscar(){
   statusEl.innerHTML='<div class="loading"><span class="spin"></span>Consultando listado 69-B&hellip;</div>';
   var aviso=avisoDespertar(statusEl);
   try{
-    var r=await fetch(LISTANEGRA_API+"/buscar/"+encodeURIComponent(rfc));
+    var data=await consultarApi("/buscar/"+encodeURIComponent(rfc));
     clearTimeout(aviso);
-    var data=await r.json();
     await bumpCnt();
     if(!data.encontrado){
       statusEl.innerHTML='<div class="alert alert-ok"><span class="alert-icon">&#9989;</span><div class="alert-text"><strong>No encontrado en Lista Negra</strong><br>El RFC <code>'+rfc+'</code> no aparece en el listado 69-B del SAT. Sin riesgo detectado.</div></div>';
@@ -344,7 +371,7 @@ async function buscar(){
     }
   }catch(e){
     clearTimeout(aviso);
-    statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#10060;</span><div class="alert-text">Error al consultar. Intenta de nuevo.</div></div>';
+    statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#10060;</span><div class="alert-text">'+msgErrorApi(e)+'</div></div>';
   }
 }
 function limpiar(){document.getElementById("rfcInput").value="";document.getElementById("status").innerHTML="";document.getElementById("results").innerHTML="";curRes=[];document.getElementById("rfcInput").focus();}
@@ -363,9 +390,16 @@ async function buscarMasivo(){
   bulkStatus.innerHTML='<div class="loading"><span class="spin"></span>Consultando '+rfcs.length+' RFCs&hellip;</div>';
   var aviso=avisoDespertar(bulkStatus);
   try{
-    var promises=rfcs.map(function(rfc){return fetch(LISTANEGRA_API+"/buscar/"+encodeURIComponent(rfc)).then(function(r){return r.json();});});
-    var resultados=await Promise.all(promises);
+    // Primero despertar la API; luego consultar en tandas de 20.
+    await consultarApi("/status");
     clearTimeout(aviso);
+    var resultados=[],TANDA=20;
+    for(var k=0;k<rfcs.length;k+=TANDA){
+      var lote=rfcs.slice(k,k+TANDA).map(function(rfc){return consultarApi("/buscar/"+encodeURIComponent(rfc));});
+      resultados=resultados.concat(await Promise.all(lote));
+      var ld=bulkStatus.querySelector(".loading");
+      if(ld)ld.innerHTML='<span class="spin"></span>Consultando '+Math.min(k+TANDA,rfcs.length)+' de '+rfcs.length+' RFCs&hellip;';
+    }
     await bumpCnt();
     var found=[],clean=[];
     for(var i=0;i<resultados.length;i++){
@@ -380,7 +414,7 @@ async function buscarMasivo(){
     bulkResults.innerHTML='<div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>RFC</th><th>Estatus</th><th>Raz\u00f3n Social</th><th>Situaci\u00f3n</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }catch(e){
     clearTimeout(aviso);
-    bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#10060;</span><div class="alert-text">Error al consultar. Intenta de nuevo.</div></div>';
+    bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#10060;</span><div class="alert-text">'+msgErrorApi(e)+'</div></div>';
   }
 }
 function exportarCSV(){
@@ -394,7 +428,8 @@ function exportarCSV(){
 function limpiarMasivo(){document.getElementById("bulkInput").value="";document.getElementById("bulkStatus").innerHTML="";document.getElementById("bulkResults").innerHTML="";window._bulkData=null;}
 
 // Auto-actualizar chips con datos de la API
-fetch(LISTANEGRA_API+"/status").then(function(r){return r.json();}).then(function(d){
+// Además despierta la API en cuanto se abre la página.
+consultarApi("/status").then(function(d){
   if(d.total){document.getElementById("chip-total").innerHTML="&#128203; "+d.total.toLocaleString("es-MX")+" registros";}
   if(d.updated_at){var fecha=new Date(d.updated_at);var opts={day:"2-digit",month:"short",year:"numeric"};document.getElementById("chip-fecha").innerHTML="&#128197; Actualizado "+fecha.toLocaleDateString("es-MX",opts);}
 }).catch(function(){});
