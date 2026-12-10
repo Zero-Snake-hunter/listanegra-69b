@@ -2,7 +2,8 @@
 // "caché primero", incluidas las respuestas de la API, y dejaba a los
 // visitantes con la página vieja (URL de Railway) y resultados viejos.
 // v3 (2026-12-10): index.html reintenta mientras la API de Render despierta.
-const CACHE = "listanegra-v3";
+// v4 (2026-12-10): escape de HTML, validación de RFC y apertura de PDFs sin bloqueo.
+const CACHE = "listanegra-v4";
 const ASSETS = ["/", "/index.html", "/manifest.json"];
 
 self.addEventListener("install", e => {

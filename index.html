@@ -270,7 +270,7 @@ function switchTab(i){
 function dofUrl(d){
   if(!d||!d.trim())return null;
   var p=d.split(" - ")[0].trim().split("/");
-  return p.length===3?"https://www.dof.gob.mx/index.php?year="+p[2]+"&month="+p[1]+"&day="+p[0]:null;
+  return(p.length===3&&/^\d{1,2}$/.test(p[0])&&/^\d{1,2}$/.test(p[1])&&/^\d{4}$/.test(p[2]))?"https://www.dof.gob.mx/index.php?year="+p[2]+"&month="+p[1]+"&day="+p[0]:null;
 }
 function sitClass(s){
   if(!s)return"sit-default";var l=s.toLowerCase();
@@ -285,6 +285,33 @@ function extractNum(oficio){
   var m=oficio.match(/-(\d{4,6})(?:\s|$)/);
   return m?m[1]:null;
 }
+// Escapa texto antes de insertarlo como HTML (datos del usuario o del CSV del SAT).
+// Sirve para texto y atributos entre comillas; NO para meter texto dentro de JS (onclick):
+// ahí solo deben ir valores ya validados (p. ej. num, que es solo dígitos).
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+// Formato de RFC: 3 (moral) o 4 (física) letras, fecha AAMMDD y homoclave de 3.
+var RFC_RX=/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
+function rfcValido(r){return RFC_RX.test(r);}
+function notaInvalidos(l){if(!l.length)return"";var m=l.slice(0,5).map(esc).join(", ")+(l.length>5?"&hellip;":"");return" "+l.length+" descartado"+(l.length>1?"s":"")+" por formato inválido: "+m;}
+function urlSegura(u,alterna){return(typeof u==="string"&&/^https?:\/\//i.test(u))?u:alterna;}
+// Abre la pestaña en el mismo clic (evita el bloqueo de ventanas emergentes)
+// y le asigna la URL cuando responde la API.
+function abrirVentana(){
+  var w=null;
+  try{
+    w=window.open("about:blank","_blank");
+    if(w){w.opener=null;w.document.write('<!doctype html><meta charset="utf-8"><title>Buscando PDF…</title><body style="background:#140808;color:#e8d5c0;font:16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0">Buscando el PDF en el SAT… si el servidor está despertando puede tardar hasta un minuto.</body>');w.document.close();}
+  }catch(e){}
+  return w;
+}
+// Si la pestaña se bloqueó o el usuario la cerró, no se abre otra sin clic (el navegador la bloquearía):
+// se deja un enlace junto al botón.
+function irA(w,btn,url){
+  if(w&&!w.closed){w.location.href=url;return;}
+  if(btn&&!(btn.nextElementSibling&&btn.nextElementSibling.classList.contains("lbtn-abrir"))){
+    btn.insertAdjacentHTML("afterend",'<a class="lbtn lbtn-sat lbtn-abrir" href="'+esc(url)+'" target="_blank" rel="noopener">&#8599; Abrir PDF</a>');
+  }
+}
 // Cache de respuestas /oficio/{num}
 var _oficioCache={};
 async function _fetchOficio(num){
@@ -294,27 +321,29 @@ async function _fetchOficio(num){
   return d;
 }
 async function abrirOficio(num,btn){
-  var ldate=btn?btn.getAttribute("data-date"):"";
+  var ldate=esc(btn?btn.getAttribute("data-date"):"");
+  var w=abrirVentana();
   if(btn){btn.innerHTML="&#9203; Buscando...";btn.disabled=true;}
   try{
     var d=await _fetchOficio(num);
     if(btn){btn.disabled=false;btn.innerHTML="&#128196; Oficio PDF<span class='ldate'>"+ldate+"</span>";}
-    window.open(d.url,"_blank","noopener");
+    irA(w,btn,urlSegura(d.url,SAT_PAGE));
   }catch(e){
     if(btn){btn.disabled=false;btn.innerHTML="&#128196; Oficio PDF<span class='ldate'>"+ldate+"</span>";}
-    window.open("http://omawww.sat.gob.mx/informacionfiscal/Documents/O_"+num+".pdf","_blank","noopener");
+    irA(w,btn,"http://omawww.sat.gob.mx/informacionfiscal/Documents/O_"+encodeURIComponent(num)+".pdf");
   }
 }
 async function abrirAnexo(num,btn){
-  var ldate=btn?btn.getAttribute("data-date"):"";
+  var ldate=esc(btn?btn.getAttribute("data-date"):"");
+  var w=abrirVentana();
   if(btn){btn.innerHTML="&#9203; Buscando...";btn.disabled=true;}
   try{
     var d=await _fetchOficio(num);
     if(btn){btn.disabled=false;btn.innerHTML="&#128203; Anexo PDF<span class='ldate'>"+ldate+"</span>";}
-    window.open(d.anexo_url||d.url,"_blank","noopener");
+    irA(w,btn,urlSegura(d.anexo_url||d.url,SAT_PAGE));
   }catch(e){
     if(btn){btn.disabled=false;btn.innerHTML="&#128203; Anexo PDF<span class='ldate'>"+ldate+"</span>";}
-    window.open(SAT_PAGE,"_blank","noopener");
+    irA(w,btn,SAT_PAGE);
   }
 }
 function stageBlock(cls,emoji,label,oficio,pubSAT,pubDOF){
@@ -324,17 +353,17 @@ function stageBlock(cls,emoji,label,oficio,pubSAT,pubDOF){
   if(pubSAT){
     var num=extractNum(oficio);
     if(num){
-      satBtn='<button class="lbtn lbtn-sat" data-date="'+pubSAT+'" onclick="abrirOficio(\''+num+'\',this)">&#128196; Oficio PDF<span class="ldate">'+pubSAT+'</span></button>';
-      anexoBtn='<button class="lbtn lbtn-anexo" data-date="'+pubSAT+'" onclick="abrirAnexo(\''+num+'\',this)">&#128203; Anexo PDF<span class="ldate">'+pubSAT+'</span></button>';
+      satBtn='<button class="lbtn lbtn-sat" data-date="'+esc(pubSAT)+'" onclick="abrirOficio(\''+num+'\',this)">&#128196; Oficio PDF<span class="ldate">'+esc(pubSAT)+'</span></button>';
+      anexoBtn='<button class="lbtn lbtn-anexo" data-date="'+esc(pubSAT)+'" onclick="abrirAnexo(\''+num+'\',this)">&#128203; Anexo PDF<span class="ldate">'+esc(pubSAT)+'</span></button>';
     }else{
-      satBtn='<a class="lbtn lbtn-sat" href="'+SAT_PAGE+'" target="_blank" rel="noopener">&#128308; SAT<span class="ldate">'+pubSAT+'</span></a>';
+      satBtn='<a class="lbtn lbtn-sat" href="'+SAT_PAGE+'" target="_blank" rel="noopener">&#128308; SAT<span class="ldate">'+esc(pubSAT)+'</span></a>';
     }
   }
-  var dofBtn=dofLink?'<a class="lbtn lbtn-dof" href="'+dofLink+'" target="_blank" rel="noopener">&#128240; DOF<span class="ldate">'+pubDOF+'</span></a>':"";
-  return'<div class="stage-card '+cls+(hasAny?" active-stage":"")+'">'+'<div class="stage-head"><div class="sdot"></div><span class="slabel">'+emoji+' '+label+'</span></div>'+'<div class="stage-body">'+(oficio?'<div class="oficio">'+oficio+'</div>':'')+(hasAny?'<div class="links-col">'+satBtn+anexoBtn+dofBtn+'</div>':'<div class="no-stage">Sin registro en esta etapa</div>')+'</div></div>';
+  var dofBtn=dofLink?'<a class="lbtn lbtn-dof" href="'+esc(dofLink)+'" target="_blank" rel="noopener">&#128240; DOF<span class="ldate">'+esc(pubDOF)+'</span></a>':"";
+  return'<div class="stage-card '+cls+(hasAny?" active-stage":"")+'">'+'<div class="stage-head"><div class="sdot"></div><span class="slabel">'+emoji+' '+label+'</span></div>'+'<div class="stage-body">'+(oficio?'<div class="oficio">'+esc(oficio)+'</div>':'')+(hasAny?'<div class="links-col">'+satBtn+anexoBtn+dofBtn+'</div>':'<div class="no-stage">Sin registro en esta etapa</div>')+'</div></div>';
 }
 function renderResult(rfc,d){
-  return'<div class="contrib-card"><div class="contrib-top"><div class="rfc-tag">'+rfc+'</div><div class="contrib-info"><div class="contrib-nombre">'+(d[0]||"&mdash;")+'</div><span class="sit-badge '+sitClass(d[1])+'">'+(d[1]||"&mdash;")+'</span></div></div></div><div class="stages-grid">'+
+  return'<div class="contrib-card"><div class="contrib-top"><div class="rfc-tag">'+esc(rfc)+'</div><div class="contrib-info"><div class="contrib-nombre">'+(d[0]?esc(d[0]):"&mdash;")+'</div><span class="sit-badge '+sitClass(d[1])+'">'+(d[1]?esc(d[1]):"&mdash;")+'</span></div></div></div><div class="stages-grid">'+
     stageBlock("stg-presuncion","&#127841;","Presunci\u00f3n",d[2],d[3],d[5])+
     stageBlock("stg-desvirtuaron","&#129001;","Desvirtuaron",d[6],d[7],d[9])+
     stageBlock("stg-definitivos","&#128308;","Definitivos",d[10],d[11],d[13])+
@@ -366,6 +395,7 @@ async function _buscar(){
   var statusEl=document.getElementById("status");
   var resultsEl=document.getElementById("results");
   if(!rfc){statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">Ingresa el RFC del contribuyente a consultar.</div></div>';return;}
+  if(!rfcValido(rfc)){statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">El RFC <code>'+esc(rfc)+'</code> no tiene un formato válido (12 o 13 caracteres, p. ej. XAXX010101000).</div></div>';document.getElementById("results").innerHTML="";return;}
   resultsEl.innerHTML="";
   statusEl.innerHTML='<div class="loading"><span class="spin"></span>Consultando listado 69-B&hellip;</div>';
   var aviso=avisoDespertar(statusEl);
@@ -374,10 +404,10 @@ async function _buscar(){
     clearTimeout(aviso);
     await bumpCnt();
     if(!data.encontrado){
-      statusEl.innerHTML='<div class="alert alert-ok"><span class="alert-icon">&#9989;</span><div class="alert-text"><strong>No encontrado en Lista Negra</strong><br>El RFC <code>'+rfc+'</code> no aparece en el listado 69-B del SAT. Sin riesgo detectado.</div></div>';
+      statusEl.innerHTML='<div class="alert alert-ok"><span class="alert-icon">&#9989;</span><div class="alert-text"><strong>No encontrado en Lista Negra</strong><br>El RFC <code>'+esc(rfc)+'</code> no aparece en el listado 69-B del SAT. Sin riesgo detectado.</div></div>';
       curRes=[];
     }else{
-      statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9760;</span><div class="alert-text"><strong>&#161;RFC encontrado en Lista Negra 69-B!</strong><br>El RFC <code>'+rfc+'</code> aparece en el listado del SAT. <strong style="color:#ff6060">Se recomienda atenci\u00f3n fiscal inmediata.</strong></div></div>';
+      statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9760;</span><div class="alert-text"><strong>&#161;RFC encontrado en Lista Negra 69-B!</strong><br>El RFC <code>'+esc(rfc)+'</code> aparece en el listado del SAT. <strong style="color:#ff6060">Se recomienda atenci\u00f3n fiscal inmediata.</strong></div></div>';
       curRes=data.registros;curTab=0;renderResults();
     }
   }catch(e){
@@ -392,10 +422,11 @@ function cargarArchivo(input){var file=input.files[0];if(!file)return;var reader
 async function _buscarMasivo(){
   var raw=document.getElementById("bulkInput").value;
   var seen={};
-  var rfcs=raw.split(/[\n,;|\t]+/).map(function(r){return r.trim().toUpperCase();}).filter(function(r){if(r.length>=9&&r.length<=13&&!seen[r]){seen[r]=1;return true;}return false;});
+  var invalidos=[];
+  var rfcs=raw.split(/[\n,;|\t]+/).map(function(r){return r.trim().toUpperCase();}).filter(function(r){if(!r||seen[r])return false;seen[r]=1;if(!rfcValido(r)){invalidos.push(r);return false;}return true;});
   var bulkStatus=document.getElementById("bulkStatus");
   var bulkResults=document.getElementById("bulkResults");
-  if(!rfcs.length){bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">No se encontraron RFCs v\u00e1lidos.</div></div>';return;}
+  if(!rfcs.length){bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">No se encontraron RFCs v\u00e1lidos.'+notaInvalidos(invalidos)+'</div></div>';return;}
   if(rfcs.length>500){bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">M\u00e1ximo 500 RFCs por consulta.</div></div>';return;}
   bulkResults.innerHTML="";
   bulkStatus.innerHTML='<div class="loading"><span class="spin"></span>Consultando '+rfcs.length+' RFCs&hellip;</div>';
@@ -421,8 +452,9 @@ async function _buscarMasivo(){
     window._bulkData={found:found,clean:clean};
     bulkStatus.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px"><div class="bulk-stats"><span class="bstat bstat-total">&#128203; '+rfcs.length+' consultados</span><span class="bstat bstat-found">&#9760; '+found.length+' en Lista Negra</span><span class="bstat bstat-clean">&#9989; '+clean.length+' limpios</span></div><button class="btn btn-ghost" onclick="exportarCSV()" style="font-size:12px;padding:8px 14px">&#11015; Exportar CSV</button></div>';
     var rows="";
-    for(var i=0;i<found.length;i++){var d=found[i].entries[0];rows+='<tr><td class="td-rfc">'+found[i].rfc+'</td><td class="td-found">&#9760; En lista</td><td class="td-nombre">'+(d[0]||"")+'</td><td><span class="sit-badge '+sitClass(d[1])+'" style="font-size:9px">'+(d[1]||"")+'</span></td></tr>';}
-    for(var i=0;i<clean.length;i++){rows+='<tr><td class="td-rfc">'+clean[i]+'</td><td class="td-clean">&#9989; Limpio</td><td class="td-nombre" colspan="2" style="color:rgba(130,180,150,.4)">No aparece en listado 69-B</td></tr>';}
+    for(var i=0;i<found.length;i++){var d=found[i].entries[0];rows+='<tr><td class="td-rfc">'+esc(found[i].rfc)+'</td><td class="td-found">&#9760; En lista</td><td class="td-nombre">'+esc(d[0])+'</td><td><span class="sit-badge '+sitClass(d[1])+'" style="font-size:9px">'+esc(d[1])+'</span></td></tr>';}
+    for(var i=0;i<clean.length;i++){rows+='<tr><td class="td-rfc">'+esc(clean[i])+'</td><td class="td-clean">&#9989; Limpio</td><td class="td-nombre" colspan="2" style="color:rgba(130,180,150,.4)">No aparece en listado 69-B</td></tr>';}
+    if(invalidos.length)bulkStatus.insertAdjacentHTML("beforeend",'<div style="font-size:12px;opacity:.75;margin-bottom:10px">&#9888;'+notaInvalidos(invalidos)+'</div>');
     bulkResults.innerHTML='<div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>RFC</th><th>Estatus</th><th>Raz\u00f3n Social</th><th>Situaci\u00f3n</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }catch(e){
     clearTimeout(aviso);
@@ -432,9 +464,12 @@ async function _buscarMasivo(){
 function exportarCSV(){
   if(!window._bulkData)return;
   var found=window._bulkData.found,clean=window._bulkData.clean;
-  var csv="RFC,Estatus,Razon Social,Situacion,Pub SAT Presuncion,Pub DOF Presuncion,Pub SAT Definitivos,Pub DOF Definitivos\n";
-  for(var i=0;i<found.length;i++){var d=found[i].entries[0];csv+=found[i].rfc+',ENCONTRADO,"'+(d[0]||"").replace(/"/g,"'")+'",'+(d[1]||"")+',"'+(d[3]||"")+'","'+(d[5]||"")+'","'+(d[11]||"")+'","'+(d[13]||"")+'"\n';}
-  for(var i=0;i<clean.length;i++){csv+=clean[i]+',LIMPIO,,,,,,\n';}
+  // Cada campo entre comillas, comillas internas duplicadas y ' delante de = + - @ (evita fórmulas en Excel).
+  function campo(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"';}
+  function fila(a){return a.map(campo).join(",")+"\n";}
+  var csv=fila(["RFC","Estatus","Razon Social","Situacion","Pub SAT Presuncion","Pub DOF Presuncion","Pub SAT Definitivos","Pub DOF Definitivos"]);
+  for(var i=0;i<found.length;i++){var d=found[i].entries[0];csv+=fila([found[i].rfc,"ENCONTRADO",d[0],d[1],d[3],d[5],d[11],d[13]]);}
+  for(var i=0;i<clean.length;i++){csv+=fila([clean[i],"LIMPIO","","","","","",""]);}
   var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(csv);a.download="listanegra_69b_"+new Date().toISOString().slice(0,10)+".csv";a.click();
 }
 function limpiarMasivo(){document.getElementById("bulkInput").value="";document.getElementById("bulkStatus").innerHTML="";document.getElementById("bulkResults").innerHTML="";window._bulkData=null;}
@@ -442,7 +477,8 @@ function limpiarMasivo(){document.getElementById("bulkInput").value="";document.
 // Auto-actualizar chips con datos de la API
 // Además despierta la API en cuanto se abre la página.
 consultarApi("/status").then(function(d){
-  if(d.total){document.getElementById("chip-total").innerHTML="&#128203; "+d.total.toLocaleString("es-MX")+" registros";}
+  var tot=Number(d.total);
+  if(tot>0){document.getElementById("chip-total").textContent="📋 "+tot.toLocaleString("es-MX")+" registros";}
   if(d.updated_at){var fecha=new Date(d.updated_at);var opts={day:"2-digit",month:"short",year:"numeric"};document.getElementById("chip-fecha").innerHTML="&#128197; Actualizado "+fecha.toLocaleDateString("es-MX",opts);}
 }).catch(function(){});
 </script>
