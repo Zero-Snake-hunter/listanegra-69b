@@ -286,6 +286,8 @@ function extractNum(oficio){
   return m?m[1]:null;
 }
 // Escapa texto antes de insertarlo como HTML (datos del usuario o del CSV del SAT).
+// Sirve para texto y atributos entre comillas; NO para meter texto dentro de JS (onclick):
+// ahí solo deben ir valores ya validados (p. ej. num, que es solo dígitos).
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 // Formato de RFC: 3 (moral) o 4 (física) letras, fecha AAMMDD y homoclave de 3.
 var RFC_RX=/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
@@ -294,8 +296,22 @@ function notaInvalidos(l){if(!l.length)return"";var m=l.slice(0,5).map(esc).join
 function urlSegura(u,alterna){return(typeof u==="string"&&/^https?:\/\//i.test(u))?u:alterna;}
 // Abre la pestaña en el mismo clic (evita el bloqueo de ventanas emergentes)
 // y le asigna la URL cuando responde la API.
-function abrirVentana(){var w=null;try{w=window.open("about:blank","_blank");if(w)w.opener=null;}catch(e){}return w;}
-function irA(w,url){if(w&&!w.closed){w.location.href=url;}else{window.open(url,"_blank","noopener");}}
+function abrirVentana(){
+  var w=null;
+  try{
+    w=window.open("about:blank","_blank");
+    if(w){w.opener=null;w.document.write('<!doctype html><meta charset="utf-8"><title>Buscando PDF…</title><body style="background:#140808;color:#e8d5c0;font:16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0">Buscando el PDF en el SAT… si el servidor está despertando puede tardar hasta un minuto.</body>');w.document.close();}
+  }catch(e){}
+  return w;
+}
+// Si la pestaña se bloqueó o el usuario la cerró, no se abre otra sin clic (el navegador la bloquearía):
+// se deja un enlace junto al botón.
+function irA(w,btn,url){
+  if(w&&!w.closed){w.location.href=url;return;}
+  if(btn&&!(btn.nextElementSibling&&btn.nextElementSibling.classList.contains("lbtn-abrir"))){
+    btn.insertAdjacentHTML("afterend",'<a class="lbtn lbtn-sat lbtn-abrir" href="'+esc(url)+'" target="_blank" rel="noopener">&#8599; Abrir PDF</a>');
+  }
+}
 // Cache de respuestas /oficio/{num}
 var _oficioCache={};
 async function _fetchOficio(num){
@@ -311,10 +327,10 @@ async function abrirOficio(num,btn){
   try{
     var d=await _fetchOficio(num);
     if(btn){btn.disabled=false;btn.innerHTML="&#128196; Oficio PDF<span class='ldate'>"+ldate+"</span>";}
-    irA(w,urlSegura(d.url,SAT_PAGE));
+    irA(w,btn,urlSegura(d.url,SAT_PAGE));
   }catch(e){
     if(btn){btn.disabled=false;btn.innerHTML="&#128196; Oficio PDF<span class='ldate'>"+ldate+"</span>";}
-    irA(w,"http://omawww.sat.gob.mx/informacionfiscal/Documents/O_"+encodeURIComponent(num)+".pdf");
+    irA(w,btn,"http://omawww.sat.gob.mx/informacionfiscal/Documents/O_"+encodeURIComponent(num)+".pdf");
   }
 }
 async function abrirAnexo(num,btn){
@@ -324,10 +340,10 @@ async function abrirAnexo(num,btn){
   try{
     var d=await _fetchOficio(num);
     if(btn){btn.disabled=false;btn.innerHTML="&#128203; Anexo PDF<span class='ldate'>"+ldate+"</span>";}
-    irA(w,urlSegura(d.anexo_url||d.url,SAT_PAGE));
+    irA(w,btn,urlSegura(d.anexo_url||d.url,SAT_PAGE));
   }catch(e){
     if(btn){btn.disabled=false;btn.innerHTML="&#128203; Anexo PDF<span class='ldate'>"+ldate+"</span>";}
-    irA(w,SAT_PAGE);
+    irA(w,btn,SAT_PAGE);
   }
 }
 function stageBlock(cls,emoji,label,oficio,pubSAT,pubDOF){
@@ -408,7 +424,6 @@ async function _buscarMasivo(){
   var seen={};
   var invalidos=[];
   var rfcs=raw.split(/[\n,;|\t]+/).map(function(r){return r.trim().toUpperCase();}).filter(function(r){if(!r||seen[r])return false;seen[r]=1;if(!rfcValido(r)){invalidos.push(r);return false;}return true;});
-  window._rfcInvalidos=invalidos;
   var bulkStatus=document.getElementById("bulkStatus");
   var bulkResults=document.getElementById("bulkResults");
   if(!rfcs.length){bulkStatus.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9888;</span><div class="alert-text">No se encontraron RFCs v\u00e1lidos.'+notaInvalidos(invalidos)+'</div></div>';return;}
@@ -449,9 +464,12 @@ async function _buscarMasivo(){
 function exportarCSV(){
   if(!window._bulkData)return;
   var found=window._bulkData.found,clean=window._bulkData.clean;
-  var csv="RFC,Estatus,Razon Social,Situacion,Pub SAT Presuncion,Pub DOF Presuncion,Pub SAT Definitivos,Pub DOF Definitivos\n";
-  for(var i=0;i<found.length;i++){var d=found[i].entries[0];csv+=found[i].rfc+',ENCONTRADO,"'+(d[0]||"").replace(/"/g,"'")+'",'+(d[1]||"")+',"'+(d[3]||"")+'","'+(d[5]||"")+'","'+(d[11]||"")+'","'+(d[13]||"")+'"\n';}
-  for(var i=0;i<clean.length;i++){csv+=clean[i]+',LIMPIO,,,,,,\n';}
+  // Cada campo entre comillas, comillas internas duplicadas y ' delante de = + - @ (evita fórmulas en Excel).
+  function campo(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"';}
+  function fila(a){return a.map(campo).join(",")+"\n";}
+  var csv=fila(["RFC","Estatus","Razon Social","Situacion","Pub SAT Presuncion","Pub DOF Presuncion","Pub SAT Definitivos","Pub DOF Definitivos"]);
+  for(var i=0;i<found.length;i++){var d=found[i].entries[0];csv+=fila([found[i].rfc,"ENCONTRADO",d[0],d[1],d[3],d[5],d[11],d[13]]);}
+  for(var i=0;i<clean.length;i++){csv+=fila([clean[i],"LIMPIO","","","","","",""]);}
   var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,\uFEFF"+encodeURIComponent(csv);a.download="listanegra_69b_"+new Date().toISOString().slice(0,10)+".csv";a.click();
 }
 function limpiarMasivo(){document.getElementById("bulkInput").value="";document.getElementById("bulkStatus").innerHTML="";document.getElementById("bulkResults").innerHTML="";window._bulkData=null;}
@@ -459,7 +477,8 @@ function limpiarMasivo(){document.getElementById("bulkInput").value="";document.
 // Auto-actualizar chips con datos de la API
 // Además despierta la API en cuanto se abre la página.
 consultarApi("/status").then(function(d){
-  if(d.total){document.getElementById("chip-total").innerHTML="&#128203; "+d.total.toLocaleString("es-MX")+" registros";}
+  var tot=Number(d.total);
+  if(tot>0){document.getElementById("chip-total").textContent="📋 "+tot.toLocaleString("es-MX")+" registros";}
   if(d.updated_at){var fecha=new Date(d.updated_at);var opts={day:"2-digit",month:"short",year:"numeric"};document.getElementById("chip-fecha").innerHTML="&#128197; Actualizado "+fecha.toLocaleDateString("es-MX",opts);}
 }).catch(function(){});
 </script>
