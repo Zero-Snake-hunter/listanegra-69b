@@ -223,8 +223,8 @@ async function consultarApi(ruta){
     var corte=ctrl?setTimeout(function(){ctrl.abort();},API_INTENTO_MS):null;
     try{
       var r=await fetch(LISTANEGRA_API+ruta,ctrl?{signal:ctrl.signal}:{});
+      if(r.ok){var j=await r.json();if(corte)clearTimeout(corte);return j;}
       if(corte)clearTimeout(corte);
-      if(r.ok){return await r.json();}
       if(r.status>=400&&r.status<500&&r.status!==408&&r.status!==429){throw new Error("HTTP "+r.status);}
       ultimo=new Error("HTTP "+r.status);
     }catch(e){
@@ -232,6 +232,7 @@ async function consultarApi(ruta){
       if(e&&/^HTTP 4/.test(e.message)&&!/^HTTP (408|429)/.test(e.message))throw e;
       ultimo=e;
     }
+    if(Date.now()-inicio+API_PAUSA_MS>=API_MAX_MS)break;
     await _esperar(API_PAUSA_MS);
   }
   var err=new Error("sin_respuesta");err.causa=ultimo;throw err;
@@ -350,7 +351,17 @@ function renderResults(){
 }
 function switchResTab(i){curTab=i;renderResults();}
 
+// Evita consultas encimadas mientras la API despierta (respuestas viejas pisarían las nuevas).
+var _ocupado=false;
 async function buscar(){
+  if(_ocupado)return;_ocupado=true;
+  try{return await _buscar();}finally{_ocupado=false;}
+}
+async function buscarMasivo(){
+  if(_ocupado)return;_ocupado=true;
+  try{return await _buscarMasivo();}finally{_ocupado=false;}
+}
+async function _buscar(){
   var rfc=document.getElementById("rfcInput").value.trim().toUpperCase();
   var statusEl=document.getElementById("status");
   var resultsEl=document.getElementById("results");
@@ -378,7 +389,7 @@ function limpiar(){document.getElementById("rfcInput").value="";document.getElem
 
 function cargarArchivo(input){var file=input.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(e){document.getElementById("bulkInput").value=e.target.result;};reader.readAsText(file,"UTF-8");}
 
-async function buscarMasivo(){
+async function _buscarMasivo(){
   var raw=document.getElementById("bulkInput").value;
   var seen={};
   var rfcs=raw.split(/[\n,;|\t]+/).map(function(r){return r.trim().toUpperCase();}).filter(function(r){if(r.length>=9&&r.length<=13&&!seen[r]){seen[r]=1;return true;}return false;});
@@ -395,7 +406,8 @@ async function buscarMasivo(){
     clearTimeout(aviso);
     var resultados=[],TANDA=20;
     for(var k=0;k<rfcs.length;k+=TANDA){
-      var lote=rfcs.slice(k,k+TANDA).map(function(rfc){return consultarApi("/buscar/"+encodeURIComponent(rfc));});
+      // Un RFC malformado (4xx) se trata como no encontrado; si el servidor no responde, falla toda la corrida.
+      var lote=rfcs.slice(k,k+TANDA).map(function(rfc){return consultarApi("/buscar/"+encodeURIComponent(rfc)).catch(function(e){if(e&&e.message==="sin_respuesta")throw e;return {encontrado:false};});});
       resultados=resultados.concat(await Promise.all(lote));
       var ld=bulkStatus.querySelector(".loading");
       if(ld)ld.innerHTML='<span class="spin"></span>Consultando '+Math.min(k+TANDA,rfcs.length)+' de '+rfcs.length+' RFCs&hellip;';
