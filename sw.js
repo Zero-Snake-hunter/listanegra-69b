@@ -3,7 +3,8 @@
 // visitantes con la página vieja (URL de Railway) y resultados viejos.
 // v3 (2026-12-10): index.html reintenta mientras la API de Render despierta.
 // v4 (2026-12-10): escape de HTML, validación de RFC y apertura de PDFs sin bloqueo.
-const CACHE = "listanegra-v4";
+// v5 (2026-12-26): contenido informativo, aviso de privacidad y huecos de anuncio ocultos.
+const CACHE = "listanegra-v5";
 const ASSETS = ["/", "/index.html", "/manifest.json"];
 
 self.addEventListener("install", e => {

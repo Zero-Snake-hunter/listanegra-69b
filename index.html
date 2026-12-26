@@ -127,7 +127,22 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;
 .loading{text-align:center;padding:28px;color:var(--text-muted);font-size:13px}
 .disclaimer{font-size:10px;color:rgba(160,130,80,.32);text-align:center;margin-top:24px;padding-top:14px;border-top:1px solid rgba(255,255,255,.04);line-height:1.8}
 .disclaimer a{color:rgba(201,146,42,.4);text-decoration:none}
-@media(max-width:380px){.brand-name{font-size:26px}.main-tab{font-size:12px;padding:10px 5px}.btn{padding:11px 12px;font-size:12px}}</style>
+@media(max-width:380px){.brand-name{font-size:26px}.main-tab{font-size:12px;padding:10px 5px}.btn{padding:11px 12px;font-size:12px}}
+.info{margin-top:36px;padding-top:24px;border-top:1px solid rgba(201,146,42,.1)}
+.info h2{font-size:17px;color:var(--gold-light);margin:24px 0 8px}
+.info h2:first-child{margin-top:0}
+.info p,.info li{font-size:14px;color:#cdb79b;line-height:1.7}
+.info p{margin-bottom:10px}
+.info ul,.info ol{padding-left:20px;margin-bottom:10px}
+.info li{margin-bottom:6px}
+.info strong{color:var(--text)}
+.info a,.pie a{color:var(--gold-light)}
+.faq-a{color:#b9a184}
+.pie{font-size:13px;color:#b9a184;text-align:center;margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06);line-height:1.9}
+/* Sin anuncio disponible: no dejar el hueco vacío */
+ins.adsbygoogle[data-ad-status="unfilled"]{display:none!important}
+#ad-results:has(ins[data-ad-status="unfilled"]),#ad-faq:has(ins[data-ad-status="unfilled"]){display:none}
+</style>
 </head>
 <body>
 <div class="app">
@@ -152,7 +167,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;
 <div class="guide-box" id="guideBox" style="display:none">
   <div class="guide-row"><div class="gdot" style="background:#f5c46a"></div><div><strong style="color:#f5c46a">PRESUNCI&Oacute;N</strong> &mdash; El SAT detect&oacute; posibles operaciones simuladas y public&oacute; en su portal y en el DOF.</div></div>
   <div class="guide-row"><div class="gdot" style="background:#52c99a"></div><div><strong style="color:#52c99a">DESVIRTUARON</strong> &mdash; El contribuyente present&oacute; pruebas y logr&oacute; desvirtuar la presunci&oacute;n ante el SAT.</div></div>
-  <div class="guide-row"><div class="gdot" style="background:#ff8a88"></div><div><strong style="color:#ff8a88">DEFINITIVOS</strong> &mdash; No se desvirtu&oacute;. La inexistencia qued&oacute; firme. <span style="color:#ff6060;font-weight:700">Riesgo fiscal muy alto.</span></div></div>
+  <div class="guide-row"><div class="gdot" style="background:#ff8a88"></div><div><strong style="color:#ff8a88">DEFINITIVOS</strong> &mdash; No se desvirtu&oacute;. El SAT public&oacute; al contribuyente en el listado definitivo. <span style="color:#ff6060;font-weight:700">Riesgo fiscal muy alto.</span></div></div>
   <div class="guide-row"><div class="gdot" style="background:#7ac4ff"></div><div><strong style="color:#7ac4ff">SENTENCIA FAVORABLE</strong> &mdash; El contribuyente obtuvo resoluci&oacute;n a su favor mediante juicio.</div></div>
 </div>
 <div class="main-tabs">
@@ -193,18 +208,45 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;
     <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-1131249459604659" data-ad-slot="auto" data-ad-format="auto" data-full-width-responsive="true"></ins>
     <script>(adsbygoogle=window.adsbygoogle||[]).push({});</script>
   </div>
+<section class="info">
+  <h2>Qu&eacute; es la lista negra del SAT</h2>
+  <p>As&iacute; se conoce al listado que el SAT publica conforme al art&iacute;culo 69-B del C&oacute;digo Fiscal de la Federaci&oacute;n (CFF). Incluye a contribuyentes de los que el SAT presume que emitieron comprobantes fiscales sin contar con los activos, el personal, la infraestructura o la capacidad material para entregar lo que facturaron, o que se encuentran como no localizados. Tambi&eacute;n incluye a quienes despu&eacute;s desvirtuaron esos hechos o ganaron un medio de defensa, por lo que aparecer en &eacute;l no siempre significa lo mismo.</p>
+
+  <h2>C&oacute;mo avanza el procedimiento</h2>
+  <ol>
+    <li><strong>Presunci&oacute;n.</strong> El SAT notifica al contribuyente por buz&oacute;n tributario, en su portal y en el Diario Oficial de la Federaci&oacute;n (DOF). Hay 15 d&iacute;as desde la &uacute;ltima notificaci&oacute;n para presentar pruebas. Dentro de ese plazo se puede pedir, por buz&oacute;n tributario, una sola pr&oacute;rroga de 5 d&iacute;as.</li>
+    <li><strong>Resoluci&oacute;n.</strong> La autoridad tiene hasta 50 d&iacute;as para valorar las pruebas y notificar su resoluci&oacute;n. El plazo se suspende si pide informaci&oacute;n adicional. Si vence sin que notifique, la presunci&oacute;n queda sin efectos.</li>
+    <li><strong>Definitivo.</strong> Quien no desvirtu&oacute; los hechos pasa al listado definitivo, que se publica al menos 30 d&iacute;as despu&eacute;s de notificar la resoluci&oacute;n. Con esa publicaci&oacute;n se considera que sus comprobantes no producen ni produjeron efecto fiscal, incluidos los emitidos antes.</li>
+    <li><strong>Desvirtuado o sentencia favorable.</strong> El SAT publica cada trimestre a quienes aclararon su situaci&oacute;n o ganaron un medio de defensa.</li>
+  </ol>
+
+  <h2>Qu&eacute; hacer si un proveedor aparece en la lista</h2>
+  <ul>
+    <li><strong>Revisa la situaci&oacute;n y las fechas.</strong> No es lo mismo un presunto que un definitivo. Abre el oficio y la publicaci&oacute;n del DOF desde el resultado de la consulta.</li>
+    <li><strong>Ubica las facturas</strong> que recibiste de ese RFC y a las que diste efecto fiscal, por ejemplo en deducciones o acreditamiento de IVA.</li>
+    <li><strong>Re&uacute;ne la evidencia</strong> de que la operaci&oacute;n fue real: contratos, pagos, entregas, correos, fotograf&iacute;as o reportes de servicio.</li>
+    <li><strong>Cuida el plazo.</strong> Tras la publicaci&oacute;n del listado definitivo hay 30 d&iacute;as para acreditar ante el SAT que recibiste los bienes o servicios, o para corregir tu situaci&oacute;n con declaraciones complementarias. Si no haces ninguna de las dos cosas y la autoridad lo detecta en una revisi&oacute;n, determinar&aacute; los cr&eacute;ditos fiscales que correspondan y las operaciones se considerar&aacute;n simuladas para efecto de los delitos fiscales.</li>
+    <li><strong>Consulta a tu contador o abogado fiscalista</strong> antes de presentar cualquier escrito o declaraci&oacute;n.</li>
+  </ul>
+
+  <h2>C&oacute;mo usar esta herramienta</h2>
+  <p>Escribe un RFC en la consulta individual o pega hasta 500 en la consulta masiva y descarga el resultado en CSV. Conviene revisar a un proveedor antes de contratarlo y repetir la consulta cada vez que el SAT actualiza el listado. Que un RFC no aparezca significa solo que no est&aacute; en el listado cargado; no certifica que est&eacute; al corriente en sus obligaciones.</p>
+
+  <h2>De d&oacute;nde salen los datos</h2>
+  <p>Del listado completo que el SAT publica en sus <a href="https://www.sat.gob.mx/minisitio/DatosAbiertos/contribuyentes_publicados.html" target="_blank" rel="noopener">datos abiertos</a>, que revisamos cada semana. La fecha de la parte superior indica nuestra &uacute;ltima actualizaci&oacute;n. Los plazos citados se cuentan en d&iacute;as h&aacute;biles y corresponden al <a href="https://www.diputados.gob.mx/LeyesBiblio/pdf/CFF.pdf" target="_blank" rel="noopener">texto vigente del CFF</a> (&uacute;ltima reforma publicada en el DOF el 9 de abril de 2026).</p>
+</section>
 <div class="faq-section">
   <div class="faq-title">&#9878; Preguntas Frecuentes sobre el Art. 69-B del CFF</div>
   <div class="faq-item"><div class="faq-q">&iquest;Qu&eacute; es el Art&iacute;culo 69-B del CFF?</div><div class="faq-a">Regula el procedimiento que sigue el SAT cuando detecta que un contribuyente emiti&oacute; CFDI sin contar con los activos, personal o infraestructura necesaria. A estos se les conoce como EFOS (Empresas que Facturan Operaciones Simuladas).</div></div>
   <div class="faq-item"><div class="faq-q">&iquest;Qu&eacute; pasa si mi proveedor est&aacute; en el listado 69-B?</div><div class="faq-a">Si realizaste operaciones con un contribuyente Definitivo, el SAT puede rechazar las deducciones o acreditamientos que hayas aplicado. Es fundamental consultar peri&oacute;dicamente el RFC de tus proveedores.</div></div>
-  <div class="faq-item"><div class="faq-q">&iquest;Con qu&eacute; frecuencia se actualiza el listado?</div><div class="faq-a">El SAT actualiza el listado del Art. 69-B aproximadamente cada 1 a 2 meses. Esta herramienta siempre muestra los datos m&aacute;s recientes disponibles.</div></div>
+  <div class="faq-item"><div class="faq-q">&iquest;Con qu&eacute; frecuencia se actualiza el listado?</div><div class="faq-a">El SAT publica las actualizaciones sin una fecha fija. Esta herramienta revisa el listado cada semana; la fecha de la &uacute;ltima actualizaci&oacute;n aparece en la parte superior.</div></div>
   <div class="faq-item"><div class="faq-q">&iquest;Tiene alg&uacute;n costo esta consulta?</div><div class="faq-a">No. Esta herramienta es completamente gratuita y de uso libre. No constituye asesor&iacute;a fiscal ni legal.</div></div>
 </div>
-<div class="disclaimer">
-  Herramienta de uso libre y gratuito &middot; Datos del SAT M&eacute;xico (Art. 69-B CFF)<br>
-  No constituye asesor&iacute;a fiscal ni legal<br>
-  &#9760; Lista Negra &middot; Powered by <a href="https://distrito.digital" target="_blank" rel="noopener">DistritoDigital.mx</a>
-</div>
+<footer class="pie">
+  Herramienta gratuita e independiente de <a href="https://distrito.digital" target="_blank" rel="noopener">Distrito Digital</a>. No pertenece al SAT ni a ninguna autoridad.<br>
+  La informaci&oacute;n no constituye asesor&iacute;a fiscal ni legal.<br>
+  <a href="/privacidad.html">Aviso de privacidad</a> &middot; <a href="mailto:contacto@distrito.digital">contacto@distrito.digital</a>
+</footer>
 </div>
 <script>
 const SAT_PAGE="https://www.gob.mx/sat/acciones-y-programas/notificacion-a-contribuyentes-con-operaciones-presuntamente-inexistentes-y-listados-definitivos-333336";
@@ -404,10 +446,10 @@ async function _buscar(){
     clearTimeout(aviso);
     await bumpCnt();
     if(!data.encontrado){
-      statusEl.innerHTML='<div class="alert alert-ok"><span class="alert-icon">&#9989;</span><div class="alert-text"><strong>No encontrado en Lista Negra</strong><br>El RFC <code>'+esc(rfc)+'</code> no aparece en el listado 69-B del SAT. Sin riesgo detectado.</div></div>';
+      statusEl.innerHTML='<div class="alert alert-ok"><span class="alert-icon">&#9989;</span><div class="alert-text"><strong>No encontrado en Lista Negra</strong><br>El RFC <code>'+esc(rfc)+'</code> no aparece en el listado 69-B cargado. Esto no certifica su situaci\u00f3n fiscal.</div></div>';
       curRes=[];
     }else{
-      statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9760;</span><div class="alert-text"><strong>&#161;RFC encontrado en Lista Negra 69-B!</strong><br>El RFC <code>'+esc(rfc)+'</code> aparece en el listado del SAT. <strong style="color:#ff6060">Se recomienda atenci\u00f3n fiscal inmediata.</strong></div></div>';
+      statusEl.innerHTML='<div class="alert alert-bad"><span class="alert-icon">&#9760;</span><div class="alert-text"><strong>&#161;RFC encontrado en Lista Negra 69-B!</strong><br>El RFC <code>'+esc(rfc)+'</code> aparece en el listado del SAT. <strong style="color:#ff6060">Revisa su situaci\u00f3n y las fechas en el detalle.</strong></div></div>';
       curRes=data.registros;curTab=0;renderResults();
     }
   }catch(e){
